@@ -257,6 +257,8 @@ curl -H "Authorization: Bearer <token>" \
 
 ## 构建
 
+需要 **Go 1.27.5** 或更新版本（`go.mod` 已声明；本机 Go 较旧时会通过 `GOTOOLCHAIN` 自动拉取对应工具链，国内可先执行 `go env -w GOPROXY=https://goproxy.cn,direct`）。
+
 ```bash
 go vet ./...
 GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o dist/relay-dl-linux-amd64 .
