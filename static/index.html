@@ -1,0 +1,1000 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Relay DL · 远程下载中转</title>
+<style>
+:root{
+  --bg:#f3f5fa; --card:#ffffff; --text:#0f172a; --muted:#64748b;
+  --border:#e2e8f0; --accent:#2563eb; --accent-ink:#ffffff;
+  --ok:#16a34a; --err:#dc2626; --warn:#d97706;
+  --track:#e6ecf5; --code:#f1f5f9;
+  --shadow:0 1px 2px rgba(15,23,42,.04), 0 10px 28px rgba(15,23,42,.06);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0b1120; --card:#111a2e; --text:#e6edf7; --muted:#8b9bb4;
+    --border:#1e2a42; --accent:#3b82f6; --accent-ink:#ffffff;
+    --ok:#22c55e; --err:#f87171; --warn:#fbbf24;
+    --track:#1b2740; --code:#0e1628;
+    --shadow:0 1px 2px rgba(0,0,0,.35), 0 12px 32px rgba(0,0,0,.28);
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  font-size:15px; line-height:1.5; min-height:100vh;
+}
+.wrap{max-width:780px; margin:0 auto; padding:36px 18px 72px}
+.top{display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:22px}
+.brand{display:flex; align-items:center; gap:12px}
+.mark{width:42px; height:42px; border-radius:12px; background:var(--accent); color:#fff; display:grid; place-items:center; flex:none}
+h1{font-size:19px; margin:0; letter-spacing:.2px}
+.brand p{margin:2px 0 0; font-size:12.5px; color:var(--muted)}
+.badge{font-size:12px; padding:4px 10px; border-radius:999px; border:1px solid var(--border); color:var(--muted); white-space:nowrap}
+.badge.ok{color:var(--ok); border-color:var(--ok)}
+.badge.warn{color:var(--warn); border-color:var(--warn)}
+.badge.err{color:var(--err); border-color:var(--err)}
+.card{background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; box-shadow:var(--shadow); margin-bottom:14px}
+.inputrow{display:flex; gap:10px; align-items:flex-start}
+input[type=text], input[type=password], textarea, select{
+  border-radius:10px; border:1px solid var(--border); background:var(--code); color:var(--text);
+  font:inherit; font-size:14px; outline:none; transition:border-color .15s, box-shadow .15s;
+}
+input[type=text], input[type=password]{flex:1; min-width:0; height:44px; padding:0 14px}
+textarea{flex:1; min-width:0; width:100%; padding:11px 14px; line-height:1.5; resize:none; overflow:hidden; display:block}
+select{height:38px; padding:0 10px; width:100%; font-size:13px}
+input:focus, textarea:focus, select:focus{border-color:var(--accent); box-shadow:0 0 0 3px rgba(59,130,246,.18)}
+input::placeholder, textarea::placeholder{color:var(--muted); opacity:.85}
+button{font:inherit; cursor:pointer; border-radius:10px; border:1px solid transparent; height:44px; padding:0 20px; transition:opacity .15s, background .15s, border-color .15s, color .15s}
+button:disabled{opacity:.55; cursor:not-allowed}
+.primary{background:var(--accent); color:var(--accent-ink); font-weight:500; white-space:nowrap}
+.primary:hover:not(:disabled){opacity:.92}
+.ghost{background:transparent; border-color:var(--border); color:var(--text); height:36px; padding:0 14px; font-size:13px}
+.ghost:hover:not(:disabled){border-color:var(--accent); color:var(--accent)}
+.link{background:none; border:none; padding:0; height:auto; color:var(--accent); font-size:13px; line-height:1.5}
+.link:hover{text-decoration:underline}
+.hint{margin:0; font-size:12.5px; color:var(--muted)}
+.rowfoot{display:flex; align-items:baseline; justify-content:space-between; gap:14px; margin-top:11px}
+.meta{margin-top:14px; border-top:1px dashed var(--border); padding-top:12px; display:grid; gap:7px}
+.metarow{display:flex; gap:10px; font-size:13px}
+.metarow .k{color:var(--muted); flex:none; width:36px}
+.metarow .v{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.phead{display:flex; justify-content:space-between; gap:12px; align-items:baseline; margin-bottom:12px}
+.pname{font-size:14px; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.ppct{font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; flex:none}
+.bar{height:8px; border-radius:99px; background:var(--track); overflow:hidden}
+.fill{height:100%; width:0; background:var(--accent); border-radius:99px; transition:width .2s linear}
+.fill.pulse{opacity:.55}
+.pstats{display:flex; gap:14px; flex-wrap:wrap; margin-top:10px; font-size:12.5px; color:var(--muted); font-variant-numeric:tabular-nums}
+.pstats span:first-child{color:var(--text)}
+.pfoot{display:flex; justify-content:space-between; align-items:center; margin-top:12px; min-height:36px; gap:12px}
+.pstate{font-size:13px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.pbtns{display:flex; gap:8px; flex:none}
+.queue{margin-top:12px; border-top:1px dashed var(--border); padding-top:10px; display:grid; gap:2px}
+.qitem{display:flex; align-items:center; gap:8px; font-size:12.5px; padding:4px 2px}
+.qname{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.qstate{color:var(--muted); flex:none}
+.sechead{display:flex; justify-content:space-between; align-items:center; margin-bottom:6px}
+h2{font-size:14px; font-weight:500; margin:0}
+.history{list-style:none; margin:0; padding:0}
+.history li{display:flex; align-items:center; gap:10px; padding:10px 6px; border-radius:10px}
+.hitem{cursor:pointer}
+.hitem:hover{background:var(--code)}
+.dot{width:8px; height:8px; border-radius:50%; flex:none; background:var(--muted)}
+.dot.ok{background:var(--ok)}
+.dot.err{background:var(--err)}
+.dot.run{background:var(--accent)}
+.hmain{min-width:0; flex:1}
+.hname{font-size:13.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.hsub{font-size:12px; color:var(--muted); margin-top:1px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.empty{color:var(--muted); font-size:13px; justify-content:center; padding:16px 0}
+.settings summary{cursor:pointer; font-size:13.5px; color:var(--muted); outline:none; list-style:none}
+.settings summary::-webkit-details-marker{display:none}
+.settings summary::before{content:"▸ "; color:var(--muted)}
+.settings[open] summary::before{content:"▾ "}
+.settings[open] summary{margin-bottom:12px}
+.setbody label{display:block; font-size:12.5px; color:var(--muted); margin:12px 0 6px}
+.setbody label:first-child{margin-top:0}
+.setbody input[type=text], .setbody input[type=password]{width:100%; height:38px; flex:none}
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+.usage{font-size:13px; padding:9px 0; font-variant-numeric:tabular-nums}
+.setfoot{display:flex; align-items:center; gap:12px; margin-top:14px}
+.toast{position:fixed; left:50%; bottom:28px; transform:translate(-50%,12px); background:var(--text); color:var(--bg); padding:10px 16px; border-radius:10px; font-size:13px; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; max-width:88vw; z-index:10}
+.toast.show{opacity:1; transform:translate(-50%,0)}
+[hidden]{display:none !important}
+@media (max-width:560px){
+  .wrap{padding:22px 12px 56px}
+  .inputrow{flex-direction:column}
+  .primary{width:100%}
+  .top{margin-bottom:16px}
+  .card{padding:15px}
+  .rowfoot{flex-direction:column; gap:6px}
+  .grid2{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h13l-3-3"/><path d="M20 17H7l3 3"/></svg>
+      </div>
+      <div>
+        <h1>Relay DL</h1>
+        <p>服务器代拉 · 边下边传回浏览器</p>
+      </div>
+    </div>
+    <span class="badge" id="badge">连接中…</span>
+  </header>
+
+  <section class="card">
+    <form id="form" autocomplete="off">
+      <div class="inputrow">
+        <textarea id="url" rows="1" spellcheck="false" placeholder="粘贴文件直链，每行一个；多行时按队列依次下载"></textarea>
+        <button id="go" class="primary" type="submit">下载</button>
+      </div>
+    </form>
+    <div class="rowfoot">
+      <p class="hint">支持 HTTP/HTTPS 直链；BT / 磁力不支持。默认流式中转不落盘。</p>
+      <button type="button" class="link" id="nativeBtn">交给浏览器下载（可断点续传）</button>
+    </div>
+    <div class="meta" id="meta" hidden>
+      <div class="metarow"><span class="k">文件</span><span class="v" id="mName">—</span></div>
+      <div class="metarow"><span class="k">大小</span><span class="v" id="mSize">—</span></div>
+      <div class="metarow"><span class="k">类型</span><span class="v" id="mType">—</span></div>
+      <div class="metarow"><span class="k">续传</span><span class="v" id="mRange">—</span></div>
+    </div>
+  </section>
+
+  <section class="card" id="progressCard" hidden>
+    <div class="phead">
+      <span class="pname" id="pname">—</span>
+      <span class="ppct" id="ppct">0%</span>
+    </div>
+    <div class="bar"><div class="fill" id="pfill"></div></div>
+    <div class="pstats">
+      <span id="psize">0 B / 未知</span>
+      <span id="pspeed">—</span>
+      <span id="peta"></span>
+    </div>
+    <div class="pfoot">
+      <span class="pstate" id="pstate"></span>
+      <div class="pbtns">
+        <button class="ghost" id="retry" type="button" hidden>继续</button>
+        <button class="ghost" id="cancel" type="button">取消</button>
+      </div>
+    </div>
+    <div class="queue" id="queue" hidden></div>
+  </section>
+
+  <section class="card">
+    <div class="sechead">
+      <h2>最近下载</h2>
+      <button class="link" id="clearHistory" type="button">清空</button>
+    </div>
+    <ul class="history" id="history"></ul>
+  </section>
+
+  <details class="card settings" id="settings">
+    <summary>设置</summary>
+    <div class="setbody">
+      <label for="token">访问令牌</label>
+      <input id="token" type="password" placeholder="服务端 RELAY_TOKEN" autocomplete="off" spellcheck="false">
+      <div class="grid2">
+        <div>
+          <label for="referer">Referer（可选）</label>
+          <input id="referer" type="text" placeholder="防盗链资源填来源页" autocomplete="off" spellcheck="false">
+        </div>
+        <div>
+          <label for="ua">User-Agent（可选）</label>
+          <input id="ua" type="text" placeholder="留空用服务端默认" autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+      <label for="cookie">Cookie（可选）</label>
+      <input id="cookie" type="text" placeholder="需要登录的直链才需要填" autocomplete="off" spellcheck="false">
+      <div class="grid2">
+        <div>
+          <label for="parallel">并行连接数</label>
+          <select id="parallel">
+            <option value="1">1（最省资源）</option>
+            <option value="2">2</option>
+            <option value="4">4（最快，占 4 个并发名额）</option>
+          </select>
+        </div>
+        <div>
+          <label>流量用量</label>
+          <div class="usage" id="usageLine">—</div>
+        </div>
+      </div>
+      <div class="setfoot">
+        <button class="ghost" id="saveSettings" type="button">保存设置</button>
+        <span class="hint">令牌与请求头只保存在本机浏览器</span>
+      </div>
+    </div>
+  </details>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  const $ = (s) => document.querySelector(s);
+  const LS = { token: 'relay_token', hdrs: 'relay_hdrs', parallel: 'relay_parallel' };
+  const MAX_BLOB = 200 * 1024 * 1024;
+  const PARALLEL_MIN = 4 * 1024 * 1024;
+
+  const el = {
+    form: $('#form'), url: $('#url'), go: $('#go'), meta: $('#meta'),
+    mName: $('#mName'), mSize: $('#mSize'), mType: $('#mType'), mRange: $('#mRange'),
+    badge: $('#badge'), nativeBtn: $('#nativeBtn'),
+    pcard: $('#progressCard'), pname: $('#pname'), ppct: $('#ppct'),
+    pfill: $('#pfill'), psize: $('#psize'), pspeed: $('#pspeed'), peta: $('#peta'),
+    pstate: $('#pstate'), cancel: $('#cancel'), retry: $('#retry'), queue: $('#queue'),
+    history: $('#history'), clearHistory: $('#clearHistory'),
+    settings: $('#settings'), token: $('#token'), referer: $('#referer'), ua: $('#ua'), cookie: $('#cookie'),
+    parallel: $('#parallel'), saveSettings: $('#saveSettings'), usageLine: $('#usageLine'),
+    toast: $('#toast')
+  };
+
+  let token = localStorage.getItem(LS.token) || '';
+  let hdrCfg = loadHdrCfg();
+  let parallel = parseInt(localStorage.getItem(LS.parallel) || '2', 10) || 2;
+  let probe = null;
+  let probeSeq = 0;
+  let probeTimer = 0;
+  let current = null;
+  let queue = [];
+  let batchAbort = false;
+  let queueRunning = false;
+  let lastFailed = null;
+  let toastTimer = 0;
+
+  function loadHdrCfg() {
+    try {
+      const v = JSON.parse(localStorage.getItem(LS.hdrs) || '{}');
+      return { referer: v.referer || '', cookie: v.cookie || '', ua: v.ua || '' };
+    } catch (e) { return { referer: '', cookie: '', ua: '' }; }
+  }
+  function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+  function randId() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
+  function fmtBytes(n) {
+    if (n === null || n === undefined || n < 0 || !isFinite(n)) return '未知';
+    if (n < 1024) return n + ' B';
+    const u = ['KB', 'MB', 'GB', 'TB'];
+    let i = -1;
+    do { n = n / 1024; i++; } while (n >= 1024 && i < u.length - 1);
+    return n.toFixed(n >= 100 ? 0 : 1) + ' ' + u[i];
+  }
+  function fmtSpeed(n) {
+    if (!isFinite(n) || n <= 0) return '—';
+    return fmtBytes(n) + '/s';
+  }
+  function fmtEta(sec) {
+    if (!isFinite(sec) || sec <= 0) return '';
+    if (sec < 60) return '剩余 ' + Math.ceil(sec) + ' 秒';
+    if (sec < 3600) return '剩余 ' + Math.floor(sec / 60) + ' 分 ' + Math.ceil(sec % 60) + ' 秒';
+    return '剩余 ' + Math.floor(sec / 3600) + ' 小时 ' + Math.floor((sec % 3600) / 60) + ' 分';
+  }
+  function fmtTime(ts) {
+    const d = new Date(ts);
+    if (isNaN(d.getTime())) return '';
+    const p = (x) => String(x).padStart(2, '0');
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function toast(msg) {
+    el.toast.textContent = msg;
+    el.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2600);
+  }
+  function guessName(url) {
+    try {
+      const u = new URL(url);
+      const seg = u.pathname.split('/').filter(Boolean).pop() || '';
+      return decodeURIComponent(seg) || 'download.bin';
+    } catch (e) { return 'download.bin'; }
+  }
+  function parseCD(header) {
+    if (!header) return '';
+    let m = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(header);
+    if (m) {
+      try { return decodeURIComponent(m[1].trim().replace(/^"|"$/g, '')); } catch (e) {}
+    }
+    m = /filename\s*=\s*"([^"]+)"/i.exec(header);
+    if (m) return m[1];
+    m = /filename\s*=\s*([^;]+)/i.exec(header);
+    if (m) return m[1].trim();
+    return '';
+  }
+  function b64(s) {
+    const bytes = new TextEncoder().encode(s);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  async function apiFetch(path, opts) {
+    opts = opts || {};
+    const headers = new Headers(opts.headers || {});
+    if (token) headers.set('Authorization', 'Bearer ' + token);
+    if (hdrCfg.referer) headers.set('X-Relay-Referer', b64(hdrCfg.referer));
+    if (hdrCfg.cookie) headers.set('X-Relay-Cookie', b64(hdrCfg.cookie));
+    if (hdrCfg.ua) headers.set('X-Relay-UA', b64(hdrCfg.ua));
+    if (opts.job) headers.set('X-Relay-Job', opts.job);
+    const res = await fetch(path, { method: opts.method || 'GET', headers, body: opts.body, signal: opts.signal });
+    if (res.status === 401) {
+      openSettings();
+      throw new Error('需要访问令牌');
+    }
+    return res;
+  }
+  async function errText(res) {
+    try {
+      const t = ((await res.text()) || '').trim();
+      return t ? t.slice(0, 200) : ('HTTP ' + res.status);
+    } catch (e) { return 'HTTP ' + res.status; }
+  }
+  function openSettings() {
+    el.settings.open = true;
+    el.settings.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    el.token.focus();
+  }
+  function setBadge(text, kind) {
+    el.badge.textContent = text;
+    el.badge.className = 'badge' + (kind ? ' ' + kind : '');
+  }
+  async function loadInfo() {
+    try {
+      const data = await (await fetch('/api/info')).json();
+      if (data.auth_required && !token) { setBadge('需要令牌', 'warn'); openSettings(); }
+      else setBadge('就绪', 'ok');
+    } catch (e) { setBadge('离线', 'err'); }
+  }
+
+  function showProbe(p) {
+    if (!p) { el.meta.hidden = true; return; }
+    el.meta.hidden = false;
+    el.mName.textContent = p.filename || '—';
+    el.mName.title = p.filename || '';
+    el.mSize.textContent = p.size >= 0 ? fmtBytes(p.size) : '未知';
+    el.mType.textContent = p.content_type || '未知';
+    el.mRange.textContent = p.accept_ranges ? '支持' : '不支持';
+  }
+  async function probeUrl(url) {
+    try {
+      const res = await apiFetch('/api/probe?url=' + encodeURIComponent(url));
+      const data = await res.json();
+      if (res.ok && data.ok) { data.url = url; return data; }
+    } catch (e) {}
+    return null;
+  }
+  function doProbe(url) {
+    const seq = ++probeSeq;
+    probeUrl(url).then((data) => {
+      if (seq !== probeSeq) return;
+      probe = data || null;
+      showProbe(probe);
+    });
+  }
+  function toMeta(url, info) {
+    return {
+      name: (info && info.filename) || guessName(url),
+      size: (info && typeof info.size === 'number') ? info.size : -1,
+      acceptRanges: !!(info && info.accept_ranges)
+    };
+  }
+  function parseUrls() {
+    const out = [];
+    el.url.value.split(/\s+/).forEach((s) => {
+      s = s.trim();
+      if (/^https?:\/\//i.test(s) && out.indexOf(s) < 0) out.push(s);
+    });
+    return out;
+  }
+  function autoGrow() {
+    el.url.style.height = 'auto';
+    el.url.style.height = Math.min(el.url.scrollHeight, 160) + 'px';
+  }
+  el.url.addEventListener('input', () => {
+    autoGrow();
+    const urls = parseUrls();
+    probe = null;
+    showProbe(null);
+    clearTimeout(probeTimer);
+    if (urls.length === 1 && el.url.value.trim() === urls[0]) {
+      probeTimer = setTimeout(() => doProbe(urls[0]), 450);
+    }
+  });
+
+  function resetProgress() {
+    el.pfill.classList.remove('pulse');
+    el.pfill.style.width = '0%';
+    el.ppct.textContent = '0%';
+    el.psize.textContent = '0 B / 未知';
+    el.pspeed.textContent = '—';
+    el.peta.textContent = '';
+    el.pstate.textContent = '';
+    el.retry.hidden = true;
+    el.pcard.hidden = false;
+  }
+  function updateProgress(received, total, speed, name) {
+    if (name) el.pname.textContent = name;
+    if (total > 0) {
+      const pct = Math.min(100, (received / total) * 100);
+      el.pfill.classList.remove('pulse');
+      el.pfill.style.width = pct.toFixed(1) + '%';
+      el.ppct.textContent = pct.toFixed(pct >= 99.95 ? 0 : 1) + '%';
+      el.psize.textContent = fmtBytes(received) + ' / ' + fmtBytes(total);
+      el.peta.textContent = speed > 0 ? fmtEta((total - received) / speed) : '';
+    } else {
+      el.pfill.classList.add('pulse');
+      el.pfill.style.width = '100%';
+      el.ppct.textContent = '';
+      el.psize.textContent = fmtBytes(received) + ' / 未知';
+      el.peta.textContent = '';
+    }
+    el.pspeed.textContent = fmtSpeed(speed);
+  }
+  function finishUI(name, received) {
+    el.pname.textContent = name;
+    el.pfill.classList.remove('pulse');
+    el.pfill.style.width = '100%';
+    el.ppct.textContent = '100%';
+    el.psize.textContent = fmtBytes(received);
+    el.pspeed.textContent = '';
+    el.peta.textContent = '';
+    el.pstate.textContent = '已完成';
+  }
+  function setBusy(busy) {
+    el.go.disabled = busy;
+    el.go.textContent = busy ? '下载中…' : '下载';
+    el.url.disabled = busy;
+  }
+
+  function newJobControl() {
+    const ctrl = new AbortController();
+    const ctl = { signal: ctrl.signal, abort: () => ctrl.abort() };
+    current = ctl;
+    return ctl;
+  }
+  function cancelledError() {
+    const e = new Error('cancelled');
+    e.cancelled = true;
+    return e;
+  }
+
+  async function streamSequential(url, fileHandle, meta, jobId, ctl, onProgress, startAt) {
+    let received = startAt || 0;
+    let name = meta.name || guessName(url);
+    let total = meta.size > 0 ? meta.size : -1;
+    let attempt = 0;
+    for (;;) {
+      attempt++;
+      let writable = null;
+      try {
+        const headers = {};
+        if (received > 0) headers['Range'] = 'bytes=' + received + '-';
+        const res = await apiFetch('/api/fetch?url=' + encodeURIComponent(url), { signal: ctl.signal, job: jobId, headers });
+        if (res.status === 416 && received > 0) {
+          return { name, bytes: received, total: received };
+        }
+        if (!res.ok || !res.body) throw new Error(await errText(res));
+        const respName = parseCD(res.headers.get('Content-Disposition'));
+        if (respName) name = respName;
+        const cr = res.headers.get('Content-Range');
+        if (cr) { const m = /\/(\d+)\s*$/.exec(cr); if (m) total = parseInt(m[1], 10); }
+        const cl = Number(res.headers.get('Content-Length'));
+        if (total <= 0 && cl > 0) total = cl + (res.status === 206 ? received : 0);
+
+        if (res.status === 206 && received > 0) {
+          writable = await fileHandle.createWritable({ keepExistingData: true });
+          await writable.seek(received);
+        } else {
+          if (received > 0) received = 0;
+          writable = await fileHandle.createWritable();
+        }
+        onProgress(name, received, total, 0, '下载中…');
+
+        const reader = res.body.getReader();
+        let lastT = performance.now(), lastB = received, speed = 0;
+        for (;;) {
+          const r = await reader.read();
+          if (r.done) break;
+          await writable.write(r.value);
+          received += r.value.length;
+          const now = performance.now();
+          if (now - lastT >= 250) {
+            speed = (received - lastB) * 1000 / (now - lastT);
+            lastT = now; lastB = received;
+          }
+          onProgress(name, received, total, speed);
+        }
+        await writable.close();
+        writable = null;
+        return { name, bytes: received, total: total > 0 ? total : received };
+      } catch (err) {
+        if (writable) {
+          try { if (ctl.signal.aborted) await writable.abort(); else await writable.close(); } catch (e2) {}
+          writable = null;
+        }
+        if (ctl.signal.aborted) throw cancelledError();
+        if (attempt >= 4) throw err;
+        onProgress(name, received, total, 0, '连接中断，正在重试（' + attempt + '/3）…');
+        await sleep(800 * attempt);
+      }
+    }
+  }
+
+  async function streamParallel(url, fileHandle, meta, jobId, ctl, onProgress, parts) {
+    const total = meta.size;
+    const name = meta.name || guessName(url);
+    if (!(total > 0) || parts < 2) return streamSequential(url, fileHandle, meta, jobId, ctl, onProgress, 0);
+
+    const writable = await fileHandle.createWritable();
+    let chain = Promise.resolve();
+    const writeAt = (pos, chunk) => {
+      chain = chain.then(async () => { await writable.seek(pos); await writable.write(chunk); });
+      return chain;
+    };
+    const seg = Math.ceil(total / parts);
+    const segs = [];
+    for (let i = 0; i < parts; i++) {
+      const st = i * seg, en = Math.min(total, st + seg) - 1;
+      if (st > en) break;
+      segs.push({ start: st, end: en, got: 0 });
+    }
+    let received = 0;
+    let lastT = performance.now(), lastB = 0, speed = 0;
+    const readers = [];
+    const ticker = setInterval(() => {
+      const now = performance.now();
+      if (now - lastT >= 250) { speed = (received - lastB) * 1000 / (now - lastT); lastT = now; lastB = received; }
+      onProgress(name, received, total, speed);
+    }, 250);
+    onProgress(name, 0, total, 0, '下载中（' + segs.length + ' 连接）…');
+    try {
+      await Promise.all(segs.map(async (sg) => {
+        let attempts = 0;
+        for (;;) {
+          attempts++;
+          try {
+            const headers = { Range: 'bytes=' + (sg.start + sg.got) + '-' + sg.end };
+            const res = await apiFetch('/api/fetch?url=' + encodeURIComponent(url), { signal: ctl.signal, job: jobId, headers });
+            if (res.status === 200 && res.body) {
+              try { res.body.cancel(); } catch (e) {}
+              const fe = new Error('fallback');
+              fe.fallback = true;
+              throw fe;
+            }
+            if (res.status !== 206 || !res.body) throw new Error(await errText(res));
+            const reader = res.body.getReader();
+            readers.push(reader);
+            let pos = sg.start + sg.got;
+            let pending = [], pendingLen = 0;
+            const flush = async () => {
+              if (!pendingLen) return;
+              const merged = new Uint8Array(pendingLen);
+              let off = 0;
+              for (let k = 0; k < pending.length; k++) { merged.set(pending[k], off); off += pending[k].length; }
+              pending = []; pendingLen = 0;
+              await writeAt(pos, merged);
+              pos += merged.length;
+              sg.got += merged.length;
+              received += merged.length;
+            };
+            for (;;) {
+              const r = await reader.read();
+              if (r.done) break;
+              pending.push(r.value);
+              pendingLen += r.value.length;
+              if (pendingLen >= 131072) await flush();
+            }
+            await flush();
+            if (sg.got >= sg.end - sg.start + 1) return;
+            throw new Error('分片未完成');
+          } catch (err) {
+            if (err && err.fallback) throw err;
+            if (ctl.signal.aborted) throw cancelledError();
+            if (attempts >= 4) throw err;
+            await sleep(800 * attempts);
+          }
+        }
+      }));
+      await chain;
+      await writable.close();
+      clearInterval(ticker);
+      onProgress(name, total, total, 0, '下载中…');
+      return { name, bytes: total, total };
+    } catch (err) {
+      clearInterval(ticker);
+      readers.forEach((r) => { try { r.cancel(); } catch (e) {} });
+      try { await writable.abort(); } catch (e) {}
+      if (ctl.signal.aborted) throw cancelledError();
+      throw err;
+    }
+  }
+
+  async function runFileJob(url, fileHandle, meta, jobId, opts) {
+    opts = opts || {};
+    const ctl = newJobControl();
+    if (!opts.batch) setBusy(true);
+    resetProgress();
+    lastFailed = null;
+    const name = meta.name || guessName(url);
+    el.pname.textContent = name;
+    el.pstate.textContent = '连接中…';
+    let lastReceived = opts.startAt || 0;
+    const onProgress = (n, received, total, speed, stateText) => {
+      lastReceived = received;
+      el.pname.textContent = n;
+      updateProgress(received, total, speed);
+      if (stateText) el.pstate.textContent = stateText;
+    };
+    try {
+      let result;
+      const useParallel = parallel > 1 && meta.acceptRanges && meta.size > PARALLEL_MIN && !opts.startAt;
+      if (useParallel) {
+        try {
+          result = await streamParallel(url, fileHandle, meta, jobId, ctl, onProgress, Math.min(4, parallel));
+        } catch (err) {
+          if (err && err.fallback) {
+            result = await streamSequential(url, fileHandle, meta, jobId, ctl, onProgress, 0);
+          } else throw err;
+        }
+      } else {
+        result = await streamSequential(url, fileHandle, meta, jobId, ctl, onProgress, opts.startAt || 0);
+      }
+      finishUI(result.name, result.bytes);
+      toast('下载完成：' + result.name);
+      return { ok: true };
+    } catch (err) {
+      if (err && err.cancelled) {
+        el.pstate.textContent = '已取消';
+        el.pfill.classList.remove('pulse');
+        return { ok: false, cancelled: true };
+      }
+      const msg = (err && err.message) ? err.message : '未知错误';
+      el.pstate.textContent = '失败：' + msg;
+      el.pspeed.textContent = '';
+      el.peta.textContent = '';
+      toast('下载失败：' + msg);
+      lastFailed = { url, fileHandle, meta, jobId, received: lastReceived };
+      el.retry.hidden = false;
+      return { ok: false };
+    } finally {
+      current = null;
+      if (!opts.batch) setBusy(false);
+      refreshHistory();
+      refreshUsage();
+    }
+  }
+
+  async function runBlobJob(url, info, jobId) {
+    const ctl = newJobControl();
+    setBusy(true);
+    resetProgress();
+    lastFailed = null;
+    const name = (info && info.filename) || guessName(url);
+    el.pname.textContent = name;
+    el.pstate.textContent = '连接中…';
+    let chunks = [], received = 0, tooBig = false;
+    try {
+      const res = await apiFetch('/api/fetch?url=' + encodeURIComponent(url), { signal: ctl.signal, job: jobId });
+      if (!res.ok || !res.body) throw new Error(await errText(res));
+      const total = Number(res.headers.get('Content-Length')) || ((info && info.size) || -1);
+      if (total > MAX_BLOB) {
+        try { res.body.cancel(); } catch (e) {}
+        tooBig = true;
+      } else {
+        const realName = parseCD(res.headers.get('Content-Disposition')) || name;
+        const type = res.headers.get('Content-Type') || 'application/octet-stream';
+        el.pstate.textContent = '下载中…';
+        const reader = res.body.getReader();
+        let lastT = performance.now(), lastB = 0, speed = 0;
+        for (;;) {
+          const r = await reader.read();
+          if (r.done) break;
+          chunks.push(r.value);
+          received += r.value.length;
+          const now = performance.now();
+          if (now - lastT >= 250) { speed = (received - lastB) * 1000 / (now - lastT); lastT = now; lastB = received; }
+          updateProgress(received, total, speed, realName);
+        }
+        const blob = new Blob(chunks, { type });
+        const href = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = href; a.download = realName;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(href), 60000);
+        finishUI(realName, received);
+        toast('下载完成：' + realName);
+      }
+    } catch (err) {
+      if (ctl.signal.aborted) {
+        el.pstate.textContent = '已取消';
+        el.pfill.classList.remove('pulse');
+      } else {
+        const msg = (err && err.message) ? err.message : '未知错误';
+        el.pstate.textContent = '失败：' + msg;
+        toast('下载失败：' + msg);
+      }
+    } finally {
+      current = null;
+      setBusy(false);
+      refreshHistory();
+      refreshUsage();
+    }
+    if (tooBig) nativeDownload(url);
+  }
+
+  async function nativeDownload(url) {
+    try {
+      const res = await apiFetch('/api/ticket', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url, referer: hdrCfg.referer || '', cookie: hdrCfg.cookie || '', ua: hdrCfg.ua || '' })
+      });
+      if (!res.ok) { toast('创建下载票据失败：' + await errText(res)); return; }
+      const data = await res.json();
+      const a = document.createElement('a');
+      a.href = '/api/fetch?ticket=' + encodeURIComponent(data.ticket);
+      a.rel = 'noopener';
+      document.body.appendChild(a); a.click(); a.remove();
+      toast('已交给浏览器下载，可在下载栏查看进度');
+      setTimeout(refreshHistory, 1200);
+    } catch (e) {
+      toast('下载失败：' + (e && e.message ? e.message : '未知错误'));
+    }
+  }
+
+  async function startSingle(url) {
+    const info = (probe && probe.url === url) ? probe : null;
+    const meta = toMeta(url, info);
+    const jobId = randId();
+    let fileHandle = null;
+    if (window.showSaveFilePicker) {
+      try {
+        fileHandle = await window.showSaveFilePicker({ suggestedName: meta.name });
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        fileHandle = null;
+      }
+    }
+    if (fileHandle) { await runFileJob(url, fileHandle, meta, jobId, {}); return; }
+    if (meta.size > MAX_BLOB) { await nativeDownload(url); return; }
+    await runBlobJob(url, info, jobId);
+  }
+
+  function renderQueue() {
+    el.queue.innerHTML = '';
+    el.queue.hidden = queue.length === 0;
+    queue.forEach((u, i) => {
+      const row = document.createElement('div');
+      row.className = 'qitem';
+      row.dataset.i = String(i);
+      const dot = document.createElement('span'); dot.className = 'dot';
+      const nm = document.createElement('span'); nm.className = 'qname'; nm.textContent = guessName(u);
+      const st = document.createElement('span'); st.className = 'qstate'; st.textContent = '等待';
+      row.appendChild(dot); row.appendChild(nm); row.appendChild(st);
+      el.queue.appendChild(row);
+    });
+  }
+  function setQueueState(i, state) {
+    const row = el.queue.querySelector('.qitem[data-i="' + i + '"]');
+    if (!row) return;
+    const dot = row.querySelector('.dot');
+    const st = row.querySelector('.qstate');
+    dot.className = 'dot ' + (state === 'done' ? 'ok' : state === 'error' ? 'err' : state === 'running' ? 'run' : '');
+    st.textContent = state === 'done' ? '完成' : state === 'error' ? '失败' : state === 'running' ? '下载中' : '等待';
+  }
+  function resetQueue() {
+    queue = [];
+    batchAbort = false;
+    el.queue.hidden = true;
+    el.queue.innerHTML = '';
+  }
+  async function fileExists(dir, name) {
+    try { await dir.getFileHandle(name); return true; } catch (e) { return false; }
+  }
+  async function uniqueName(dir, name) {
+    if (!(await fileExists(dir, name))) return name;
+    const dot = name.lastIndexOf('.');
+    const base = dot > 0 ? name.slice(0, dot) : name;
+    const ext = dot > 0 ? name.slice(dot) : '';
+    for (let i = 1; i < 1000; i++) {
+      const n = base + ' (' + i + ')' + ext;
+      if (!(await fileExists(dir, n))) return n;
+    }
+    return name;
+  }
+
+  async function startBatch(urls) {
+    queue = urls.slice();
+    batchAbort = false;
+    renderQueue();
+    let dirHandle = null;
+    if (window.showDirectoryPicker) {
+      try {
+        dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+      } catch (err) {
+        if (err && err.name === 'AbortError') { resetQueue(); return; }
+        dirHandle = null;
+      }
+    }
+    if (!dirHandle) {
+      for (let i = 0; i < urls.length; i++) {
+        if (batchAbort) break;
+        setQueueState(i, 'running');
+        await nativeDownload(urls[i]);
+        setQueueState(i, 'done');
+        await sleep(500);
+      }
+      resetQueue();
+      return;
+    }
+    queueRunning = true;
+    setBusy(true);
+    for (let i = 0; i < urls.length; i++) {
+      if (batchAbort) { setQueueState(i, 'error'); continue; }
+      const u = urls[i];
+      setQueueState(i, 'running');
+      try {
+        const info = await probeUrl(u);
+        const meta = toMeta(u, info);
+        const fname = await uniqueName(dirHandle, meta.name);
+        const fh = await dirHandle.getFileHandle(fname, { create: true });
+        const r = await runFileJob(u, fh, meta, randId(), { batch: true });
+        if (r && r.ok) setQueueState(i, 'done');
+        else {
+          setQueueState(i, 'error');
+          if (r && r.cancelled) batchAbort = true;
+        }
+      } catch (err) {
+        setQueueState(i, 'error');
+      }
+    }
+    queueRunning = false;
+    setBusy(false);
+    resetQueue();
+    refreshHistory();
+    refreshUsage();
+  }
+
+  el.form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (current || queueRunning) return;
+    const urls = parseUrls();
+    if (!urls.length) { toast('请输入 http/https 开头的链接'); return; }
+    if (urls.length === 1) await startSingle(urls[0]);
+    else await startBatch(urls);
+  });
+
+  el.nativeBtn.addEventListener('click', () => {
+    const urls = parseUrls();
+    if (!urls.length) { toast('请先粘贴链接'); return; }
+    nativeDownload(urls[0]);
+  });
+
+  el.cancel.addEventListener('click', () => {
+    batchAbort = true;
+    if (current) current.abort();
+  });
+
+  el.retry.addEventListener('click', () => {
+    if (!lastFailed || current) return;
+    const f = lastFailed;
+    lastFailed = null;
+    el.retry.hidden = true;
+    runFileJob(f.url, f.fileHandle, f.meta, randId(), { startAt: f.received || 0 });
+  });
+
+  function statusText(st) {
+    return st === 'done' ? '完成' : st === 'failed' ? '失败' : st === 'cancelled' ? '已取消' : '进行中';
+  }
+  function renderHistory(items) {
+    el.history.innerHTML = '';
+    if (!items || !items.length) {
+      const empty = document.createElement('li');
+      empty.className = 'empty';
+      empty.textContent = '还没有下载记录';
+      el.history.appendChild(empty);
+      return;
+    }
+    items.slice(0, 20).forEach((it) => {
+      const li = document.createElement('li');
+      li.className = 'hitem';
+      li.title = it.url || '';
+      const dot = document.createElement('span');
+      dot.className = 'dot ' + (it.status === 'done' ? 'ok' : (it.status === 'failed' || it.status === 'cancelled') ? 'err' : 'run');
+      const main = document.createElement('div');
+      main.className = 'hmain';
+      const nm = document.createElement('div');
+      nm.className = 'hname';
+      nm.textContent = it.name || 'download';
+      const sub = document.createElement('div');
+      sub.className = 'hsub';
+      const bits = [];
+      if (it.bytes > 0) bits.push(fmtBytes(it.bytes));
+      else if (it.size > 0) bits.push(fmtBytes(it.size));
+      bits.push(fmtTime(it.started_at));
+      bits.push(statusText(it.status));
+      if (it.error) bits.push(it.error);
+      sub.textContent = bits.join(' · ');
+      main.appendChild(nm); main.appendChild(sub);
+      li.appendChild(dot); li.appendChild(main);
+      li.addEventListener('click', () => {
+        if (!it.url) return;
+        el.url.value = it.url;
+        el.url.dispatchEvent(new Event('input'));
+        el.url.focus();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      el.history.appendChild(li);
+    });
+  }
+  async function refreshHistory() {
+    try {
+      const res = await apiFetch('/api/history');
+      if (!res.ok) return;
+      const data = await res.json();
+      renderHistory(data.items || []);
+    } catch (e) {}
+  }
+  async function refreshUsage() {
+    try {
+      const res = await apiFetch('/api/usage');
+      if (!res.ok) return;
+      const d = await res.json();
+      const parts = [];
+      parts.push('今日 ' + fmtBytes(d.day_bytes) + (d.daily_quota > 0 ? ' / ' + fmtBytes(d.daily_quota) : ''));
+      parts.push('本月 ' + fmtBytes(d.month_bytes) + (d.monthly_quota > 0 ? ' / ' + fmtBytes(d.monthly_quota) : ''));
+      el.usageLine.textContent = parts.join(' · ');
+    } catch (e) {}
+  }
+
+  el.clearHistory.addEventListener('click', async () => {
+    try { await apiFetch('/api/history', { method: 'DELETE' }); } catch (e) {}
+    renderHistory([]);
+    toast('已清空下载记录');
+  });
+
+  el.saveSettings.addEventListener('click', () => {
+    token = el.token.value.trim();
+    hdrCfg.referer = el.referer.value.trim();
+    hdrCfg.cookie = el.cookie.value.trim();
+    hdrCfg.ua = el.ua.value.trim();
+    parallel = parseInt(el.parallel.value, 10) || 1;
+    if (token) localStorage.setItem(LS.token, token); else localStorage.removeItem(LS.token);
+    localStorage.setItem(LS.hdrs, JSON.stringify(hdrCfg));
+    localStorage.setItem(LS.parallel, String(parallel));
+    toast('设置已保存');
+    loadInfo();
+    refreshUsage();
+    refreshHistory();
+    const urls = parseUrls();
+    if (urls.length === 1 && !probe) doProbe(urls[0]);
+  });
+  el.token.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); el.saveSettings.click(); }
+  });
+
+  el.token.value = token;
+  el.referer.value = hdrCfg.referer;
+  el.cookie.value = hdrCfg.cookie;
+  el.ua.value = hdrCfg.ua;
+  el.parallel.value = String(parallel);
+  autoGrow();
+  loadInfo();
+  refreshUsage();
+  refreshHistory();
+})();
+</script>
+</body>
+</html>

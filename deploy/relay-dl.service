@@ -1,0 +1,29 @@
+[Unit]
+Description=Relay DL - streaming download relay
+Documentation=file:/opt/relay-dl/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=relaydl
+Group=relaydl
+EnvironmentFile=/etc/relay-dl.env
+ExecStart=/opt/relay-dl/relay-dl
+Restart=on-failure
+RestartSec=3
+
+StateDirectory=relay-dl
+StateDirectoryMode=0700
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,15 @@
+# 编译产物（不提交二进制）
+/dist/
+*.exe
+relay-dl-linux-*
+relay-dl-windows-*
+
+# 运行时状态 / 缓存
+relay-dl-state.json
+relay-dl-state.json.tmp
+cache/
+.smoke/
+
+# 本地配置与打包文件（可能含令牌）
+*.env
+relay-dl.zip
